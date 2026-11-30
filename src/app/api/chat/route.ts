@@ -1,5 +1,5 @@
 import { desc, eq } from "drizzle-orm";
-import { db } from "@/db";
+import { getDb } from "@/db";
 import { messages } from "@/db/schema";
 import { localReply } from "@/lib/localAi";
 
@@ -73,7 +73,7 @@ export async function GET(req: Request) {
     return Response.json({ error: "Invalid session" }, { status: 400 });
   }
   try {
-    const rows = await db
+    const rows = await getDb()
       .select()
       .from(messages)
       .where(eq(messages.sessionId, sessionId))
@@ -97,7 +97,7 @@ export async function DELETE(req: Request) {
     return Response.json({ error: "Invalid session" }, { status: 400 });
   }
   try {
-    await db.delete(messages).where(eq(messages.sessionId, sessionId));
+    await getDb().delete(messages).where(eq(messages.sessionId, sessionId));
   } catch (err) {
     console.error("history clear failed", err);
     return Response.json({ error: "Could not clear history" }, { status: 500 });
@@ -124,7 +124,7 @@ export async function POST(req: Request) {
   // Load context, then persist the user message.
   let history: ChatMsg[] = [];
   try {
-    const rows = await db
+    const rows = await getDb()
       .select()
       .from(messages)
       .where(eq(messages.sessionId, sessionId))
@@ -134,7 +134,7 @@ export async function POST(req: Request) {
       .reverse()
       .filter((r) => r.role === "user" || r.role === "assistant")
       .map((r) => ({ role: r.role as "user" | "assistant", content: r.content }));
-    await db.insert(messages).values({ sessionId, role: "user", content: message });
+    await getDb().insert(messages).values({ sessionId, role: "user", content: message });
   } catch (err) {
     console.error("persist user message failed", err);
   }
@@ -173,7 +173,7 @@ export async function POST(req: Request) {
 
       if (full) {
         try {
-          await db.insert(messages).values({ sessionId, role: "assistant", content: full });
+          await getDb().insert(messages).values({ sessionId, role: "assistant", content: full });
         } catch (err) {
           console.error("persist assistant message failed", err);
         }
