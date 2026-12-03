@@ -20,7 +20,7 @@ A 3D keyboard built with **React Three Fiber** and **Next.js**, with a retro CRT
 | Deploy | `railway.json`, `.nvmrc` — plain `next start`, healthchecked at `/api/health` |
 | Tests | `tests/unit`, `tests/e2e` — real Next.js server and real headless Chromium with WebGL |
 
-No API keys, database credentials, or environment-specific URLs are hard-coded. Every secret/connection value comes from environment variables (see `.env.example`).
+No API keys or environment-specific URLs are hard-coded. Every secret/connection value comes from environment variables (see `.env.example`). `openrouter/free` is only the fallback model: a Railway `OPENROUTER_MODEL` variable always takes precedence.
 
 ---
 
@@ -99,14 +99,14 @@ Free model options: **https://openrouter.ai/models?pricing=free**
 `railway.json` configures:
 
 - **Start command:** `npm run start`
-- **Healthcheck:** `GET /api/health` (returns `{"ok":true,"mode":"cloud"}` or `{"ok":true,"mode":"local"}`).
+- **Healthcheck:** `GET /api/health` returns `{"ok":true,"mode":"cloud","keyPresent":true,"model":"..."}`; when no key is visible it returns `"mode":"local"` and `"keyPresent":false`.
 - **Restart policy:** on failure, up to 10 retries.
 
 ### 5. Verify the deploy
 
 ```bash
 curl https://<your-service>.up.railway.app/api/health
-# {"ok":true,"mode":"cloud"}
+# {"ok":true,"mode":"cloud","keyPresent":true,"model":"openrouter/free"}
 ```
 
 Open the app URL. The terminal header should show **ONLINE** when `OPENROUTER_API_KEY` is set, or **LOCAL** when it is not. Send a message, reload the page, and confirm the conversation is restored from browser `localStorage`.
