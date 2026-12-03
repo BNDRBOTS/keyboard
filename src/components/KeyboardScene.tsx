@@ -211,9 +211,8 @@ function Board({ pressedRef, onKey, caps, shift }: SceneProps) {
 }
 
 export default function KeyboardScene(props: SceneProps) {
-  const [ready, setReady] = useState(false);
-  useEffect(() => setReady(true), []);
-  if (!ready) return null;
+  // This module is loaded with next/dynamic { ssr: false }, so it only ever
+  // renders in the browser; no mount gate is needed.
   return (
     <Canvas
       shadows

@@ -1,9 +1,16 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Terminal, { type ChatLine } from "./Terminal";
 import type { KeyDef } from "@/lib/keyboardLayout";
+import {
+  clearHistory,
+  getHistoryServerSnapshot,
+  getHistorySnapshot,
+  replaceHistory,
+  subscribeHistory,
+} from "@/lib/chatHistory";
 
 const KeyboardScene = dynamic(() => import("./KeyboardScene"), { ssr: false });
 
@@ -21,21 +28,6 @@ const HELP: ChatLine = {
 let counter = 0;
 const uid = (p: string) => `${p}-${Date.now()}-${counter++}`;
 
-function getSessionId(): string {
-  try {
-    const existing = localStorage.getItem("retroterm-session");
-    if (existing && /^[A-Za-z0-9_-]{8,64}$/.test(existing)) return existing;
-    const id =
-      typeof crypto !== "undefined" && "randomUUID" in crypto
-        ? crypto.randomUUID()
-        : `s${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
-    localStorage.setItem("retroterm-session", id);
-    return id;
-  } catch {
-    return `s${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
-  }
-}
-
 function hasWebGL(): boolean {
   try {
     const c = document.createElement("canvas");
@@ -45,33 +37,56 @@ function hasWebGL(): boolean {
   }
 }
 
+// WebGL support is a client-only capability. useSyncExternalStore gives the
+// server a stable null snapshot and the browser its real value after hydration.
+let webglCache: boolean | undefined;
+function subscribeNoop() {
+  return () => {};
+}
+function getWebglSnapshot(): boolean | null {
+  if (webglCache === undefined) webglCache = hasWebGL();
+  return webglCache;
+}
+function getWebglServerSnapshot(): boolean | null {
+  return null;
+}
+
 export default function KeyboardTerminal() {
-  const [lines, setLines] = useState<ChatLine[]>(BOOT);
+  const history = useSyncExternalStore(
+    subscribeHistory,
+    getHistorySnapshot,
+    getHistoryServerSnapshot,
+  );
+  const lines = useMemo(() => [...BOOT, ...history], [history]);
+
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<"cloud" | "local" | "unknown">("unknown");
   const [caps, setCaps] = useState(false);
   const [shift, setShift] = useState(false);
-  const [webgl, setWebgl] = useState<boolean | null>(null);
+  const webgl = useSyncExternalStore(
+    subscribeNoop,
+    getWebglSnapshot,
+    getWebglServerSnapshot,
+  );
 
   const pressedRef = useRef<Set<string>>(new Set());
   const inputRef = useRef<HTMLInputElement>(null);
-  const sessionRef = useRef<string>("");
   const busyRef = useRef(false);
   const inputValRef = useRef("");
-  inputValRef.current = input;
 
-  // Boot: webgl check, session, history
   useEffect(() => {
-    setWebgl(hasWebGL());
-    const sid = getSessionId();
-    sessionRef.current = sid;
+    inputValRef.current = input;
+  }, [input]);
+
+  // Boot: ask the server which AI mode is configured. No conversation data is
+  // sent or stored; history lives only in this browser's localStorage.
+  useEffect(() => {
     const ctrl = new AbortController();
-    fetch(`/api/chat?sessionId=${encodeURIComponent(sid)}`, { signal: ctrl.signal })
+    fetch("/api/chat", { signal: ctrl.signal })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((data: { mode: "cloud" | "local"; messages: ChatLine[] }) => {
-        setMode(data.mode);
-        if (data.messages.length) setLines((prev) => [...prev, ...data.messages]);
+      .then((data: { mode?: "cloud" | "local" }) => {
+        if (data.mode === "cloud" || data.mode === "local") setMode(data.mode);
       })
       .catch((err) => {
         if (err?.name !== "AbortError") setMode("unknown");
@@ -85,6 +100,7 @@ export default function KeyboardTerminal() {
     const down = (e: KeyboardEvent) => {
       pressed.add(e.code);
       if (e.code === "CapsLock") setCaps(e.getModifierState("CapsLock"));
+      if (e.key === "Shift") setShift(true);
       const el = document.activeElement;
       if (!(el instanceof HTMLInputElement) && !e.ctrlKey && !e.metaKey && !e.altKey) {
         inputRef.current?.focus();
@@ -92,8 +108,12 @@ export default function KeyboardTerminal() {
     };
     const up = (e: KeyboardEvent) => {
       pressed.delete(e.code);
+      if (e.key === "Shift") setShift(false);
     };
-    const clear = () => pressed.clear();
+    const clear = () => {
+      pressed.clear();
+      setShift(false);
+    };
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
     window.addEventListener("blur", clear);
@@ -110,24 +130,40 @@ export default function KeyboardTerminal() {
     setInput("");
 
     if (text === "/help") {
-      setLines((p) => [...p, { id: uid("u"), role: "user", content: text }, { ...HELP, id: uid("h") }]);
+      replaceHistory(
+        [
+          ...getHistorySnapshot(),
+          { id: uid("u"), role: "user", content: text },
+          { ...HELP, id: uid("h") },
+        ],
+        false,
+      );
       return;
     }
     if (text === "/clear") {
-      setLines(BOOT);
-      fetch(`/api/chat?sessionId=${encodeURIComponent(sessionRef.current)}`, { method: "DELETE" }).catch(() => {});
+      clearHistory();
       return;
     }
 
+    // Context comes from this browser only. The server is stateless.
+    const prior = getHistorySnapshot()
+      .filter((l) => l.role === "user" || l.role === "assistant")
+      .slice(-16)
+      .map((l) => ({ role: l.role as "user" | "assistant", content: l.content }));
+
+    replaceHistory([
+      ...getHistorySnapshot(),
+      { id: uid("u"), role: "user", content: text },
+    ]);
+
     const botId = uid("a");
-    setLines((p) => [...p, { id: uid("u"), role: "user", content: text }]);
     busyRef.current = true;
     setBusy(true);
     try {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sessionId: sessionRef.current, message: text }),
+        body: JSON.stringify({ message: text, history: prior }),
       });
       if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
       const reader = res.body.getReader();
@@ -141,20 +177,46 @@ export default function KeyboardTerminal() {
         const snapshot = acc;
         if (!started) {
           started = true;
-          setLines((p) => [...p, { id: botId, role: "assistant", content: snapshot }]);
+          replaceHistory(
+            [
+              ...getHistorySnapshot(),
+              { id: botId, role: "assistant", content: snapshot },
+            ],
+            false,
+          );
         } else {
-          setLines((p) => p.map((l) => (l.id === botId ? { ...l, content: snapshot } : l)));
+          replaceHistory(
+            getHistorySnapshot().map((l) =>
+              l.id === botId ? { ...l, content: snapshot } : l,
+            ),
+            false,
+          );
         }
       }
       if (!started) {
-        setLines((p) => [...p, { id: botId, role: "assistant", content: "(no response)" }]);
+        replaceHistory(
+          [
+            ...getHistorySnapshot(),
+            { id: botId, role: "assistant", content: "(no response)" },
+          ],
+          false,
+        );
       }
+      // Persist the finished answer once, not on every streamed token.
+      replaceHistory(getHistorySnapshot(), true);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "unknown";
-      setLines((p) => [
-        ...p,
-        { id: uid("e"), role: "system", content: `?? CONNECTION FAULT (${msg}). Press ENTER to retry your message.` },
-      ]);
+      replaceHistory(
+        [
+          ...getHistorySnapshot(),
+          {
+            id: uid("e"),
+            role: "system",
+            content: `?? CONNECTION FAULT (${msg}). Press ENTER to retry your message.`,
+          },
+        ],
+        false,
+      );
       setInput(text);
     } finally {
       busyRef.current = false;

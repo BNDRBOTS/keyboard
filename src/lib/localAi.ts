@@ -1,4 +1,4 @@
-// Offline "KEYS-9000" persona used when no OPENAI_API_KEY is configured
+// Offline "KEYS-9000" persona used when no OPENROUTER_API_KEY is configured
 // (or when the upstream provider is unreachable).
 
 const JOKES = [
@@ -56,7 +56,7 @@ export function localReply(input: string): string {
   if (t.endsWith("?")) {
     return pick(
       [
-        `Interesting question: "${text.slice(0, 80)}". Running local mode, so my answers are limited. Set OPENAI_API_KEY on the server and I get a much bigger brain.`,
+        `Interesting question: "${text.slice(0, 80)}". Running local mode, so my answers are limited. Set OPENROUTER_API_KEY on the server and I get a much bigger brain.`,
         `Query "${text.slice(0, 80)}" received. In local mode I can only guess, but my guess is: yes, probably, and have you tried turning it off and on again?`,
       ],
       h,

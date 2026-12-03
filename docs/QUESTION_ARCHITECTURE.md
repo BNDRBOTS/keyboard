@@ -53,18 +53,18 @@
 7. Is the terminal visually retro (phosphor green, scanlines, glow, monospace, CRT curvature)?
 8. Is the chat real-time, with streamed tokens rather than one dump?
 9. Is there an AI assistant behind a server route, with the API key kept server-side?
-10. Is conversation history persisted (PostgreSQL via Drizzle), as the project template implies?
+10. Is conversation history persisted only in browser `localStorage`, with no server-side memory?
 
 ### M3 — Completeness
 1. Does `/` render the scene and terminal with no errors?
 2. Does the chat work with *no* API key (graceful local fallback)?
-3. Does the chat work with an `OPENAI_API_KEY` (streaming proxy)?
+3. Does the chat work with an `OPENROUTER_API_KEY` (streaming proxy)?
 4. Does the UI handle empty input, long input and rapid sends?
 5. Is there an error state in the terminal when the network or server fails?
 6. Does the app degrade when WebGL is unavailable, so the terminal still works?
 7. Does it work on mobile, with a usable layout and an on-screen way to type?
 8. Do `next typegen`, `tsc --noEmit`, `npm run build` and `build_and_start` all pass?
-9. Is the DB schema pushed and does `/api/health` respond?
+9. Does `/api/health` respond without requiring any database?
 10. Are all of the requirements above traceable to code in the compliance passes?
 
 ---
@@ -83,11 +83,11 @@ Legend: ✅ verified by command or code read · ⚠️ implemented but not visua
 7. ✅ Is the terminal an overlay above the canvas? (absolute-positioned `Terminal`, `pointer-events-none` wrapper)
 8. ✅ Is it retro-styled? (phosphor green, scanlines, vignette, flicker, blinking block cursor in `globals.css`)
 9. ✅ Is the chat real-time and streamed? (curl showed a chunked `text/plain` stream; the client reads it with a `ReadableStream` reader)
-10. ✅ Is there an AI assistant? (OpenAI-compatible streaming when `OPENAI_API_KEY` is set; KEYS-9000 local persona otherwise)
+10. ✅ Is there an AI assistant? (OpenRouter streaming when `OPENROUTER_API_KEY` is set; KEYS-9000 local persona otherwise)
 
 ### Pass 2 — Implied requirements and robustness
-1. ✅ Is the API key kept server-side? (only read in `route.ts`)
-2. ✅ Is history persisted in PostgreSQL via Drizzle? (`messages` table pushed; GET returned stored rows)
+1. ✅ Is the API key kept server-side? (read only in `src/lib/openrouter.ts` and used by `src/app/api/chat/route.ts`)
+2. ✅ Is history persisted in browser `localStorage`? (reload restores the conversation; the server is stateless)
 3. ✅ Is input validated? (session regex, 1–2000 char message; `x` session returned 400)
 4. ✅ Does it work with no API key? (verified: local reply streamed)
 5. ✅ Does a cloud failure fall back to local mode? (try/catch in the stream `start`)
@@ -95,14 +95,14 @@ Legend: ✅ verified by command or code read · ⚠️ implemented but not visua
 7. ✅ Does it handle double-sends? (`busyRef` guard)
 8. ✅ Does it handle missing WebGL? (`hasWebGL()` check; the terminal still works)
 9. ✅ Is the client disconnect handled? (`cancel()` aborts the upstream fetch)
-10. ✅ Is there a way to clear history? (`/clear` command, DELETE route verified)
+10. ✅ Is there a way to clear history? (`/clear` command clears `localStorage`)
 
 ### Pass 3 — Delivery gates and exactness
 1. ✅ `npx next typegen` passed.
 2. ✅ `tsc --noEmit` passed with no output.
 3. ✅ `npm run build` passed.
 4. ✅ `build_and_start` passed, including the `/api/health` check.
-5. ✅ Schema applied with `drizzle-kit push`.
+5. ✅ No database or schema is required; the server is stateless.
 6. ✅ No secrets are hard-coded.
 7. ✅ `package.json` was changed only through the install tool.
 8. ⚠️ Is it responsive? (the camera fits the board to the viewport width and the terminal is sized in `dvh`. No device testing.)
@@ -122,7 +122,7 @@ Legend: ✅ verified by command or code read · ⚠️ implemented but not visua
 
 **Business connection**
 - **Memorability and shareability:** a distinctive interface gets screenshotted and linked. That is cheap acquisition.
-- **Demo-ability:** it works with zero configuration (local mode). Adding `OPENAI_API_KEY` upgrades it to a real assistant, which gives a clear free-demo to paid-capability path.
+- **Demo-ability:** it works with zero configuration (local mode). Adding `OPENROUTER_API_KEY` upgrades it to a real assistant, which gives a clear free-demo to paid-capability path.
 - **Reusable pattern:** the same shell can be a portfolio, a product-support widget or a landing-page hook. Swap the system prompt for a brand voice.
 - **Retention:** persisted sessions and easter eggs give visitors a reason to come back.
 - **Low operating cost:** a small `max_tokens` cap, a short history window and a free fallback keep per-visit cost predictable.

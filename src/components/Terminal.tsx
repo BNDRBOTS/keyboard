@@ -1,12 +1,9 @@
 "use client";
 
 import { useEffect, useRef, type FormEvent, type RefObject } from "react";
+import type { ChatLine } from "@/lib/chatHistory";
 
-export interface ChatLine {
-  id: string;
-  role: "user" | "assistant" | "system";
-  content: string;
-}
+export type { ChatLine } from "@/lib/chatHistory";
 
 interface TerminalProps {
   lines: ChatLine[];
