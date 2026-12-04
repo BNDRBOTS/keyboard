@@ -61,7 +61,7 @@ export async function POST(req: Request) {
     return Response.json({ error: "Request body too large" }, { status: 413 });
   }
 
-  let body: { message?: unknown; history?: unknown; language?: unknown; web?: unknown; debug?: unknown };
+  let body: { message?: unknown; history?: unknown; language?: unknown; web?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -99,7 +99,6 @@ export async function POST(req: Request) {
         controller.enqueue(encoder.encode(text));
       };
 
-      let failure = "";
       if (config) {
         // Free routing can select a reasoning model that spends its whole
         // output budget thinking. Retry an empty answer once; the free router
@@ -116,10 +115,8 @@ export async function POST(req: Request) {
             )) {
               emit(chunk);
             }
-            if (!full.trim()) failure += `attempt ${attempt}: empty text; `;
           } catch (err) {
             console.error("OpenRouter request failed", err);
-            failure += `attempt ${attempt}: ${err instanceof Error ? err.message : String(err)}; `;
             // Never duplicate a partially streamed answer.
             if (full.trim()) break;
           }
@@ -134,11 +131,6 @@ export async function POST(req: Request) {
           emit(ch);
           await new Promise((r) => setTimeout(r, ch === " " ? 22 : 14));
         }
-        if (body.debug === true) {
-          emit(`\n\n[[DEBUG source=local reason=${failure || "no OpenRouter key"}]]`);
-        }
-      } else if (body.debug === true) {
-        emit("\n\n[[DEBUG source=cloud]]");
       }
 
       if (!closed) {

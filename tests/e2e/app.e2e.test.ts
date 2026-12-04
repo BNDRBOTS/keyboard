@@ -190,6 +190,25 @@ test("an empty cloud stream still produces a real local answer", async () => {
   }
 });
 
+test("a reasoning-only first attempt retries to one cloud answer, not a fallback", async () => {
+  mock.setMode("reasoning-once");
+  const before = mock.requests.length;
+  try {
+    const res = await fetch(`${cloud.baseUrl}/api/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: "hello" }),
+    });
+    assert.equal(res.status, 200);
+    const answer = await res.text();
+    assert.equal(answer, MOCK_REPLY);
+    assert.doesNotMatch(answer, /offline|local mode|Message received|no response/i);
+    assert.equal(mock.requests.length - before, 2, "empty reasoning response is retried");
+  } finally {
+    mock.setMode("ok");
+  }
+});
+
 test("client-supplied local history is used as model context", async () => {
   const res = await fetch(`${cloud.baseUrl}/api/chat`, {
     method: "POST",
@@ -297,6 +316,7 @@ test("real Chromium renders 3D, chats, persists locally, and clears", async () =
     assert.equal(webgl, true, "canvas has a live WebGL context");
 
     const input = page.locator('input[aria-label="Type your message"]');
+    mock.setMode("reasoning-once");
     await input.fill("hello");
     await input.press("Enter");
     await page.waitForFunction(
@@ -307,6 +327,9 @@ test("real Chromium renders 3D, chats, persists locally, and clears", async () =
     const logText = await page.locator('[role="log"]').innerText();
     assert.match(logText, /> hello/);
     assert.match(logText, /Hello from mock OpenRouter\./);
+    assert.equal(logText.match(/Hello from mock OpenRouter\./g)?.length, 1);
+    assert.doesNotMatch(logText, /offline|local mode|no response/i);
+    mock.setMode("ok");
 
     // Browser-only persistence: a full reload restores the conversation.
     await page.reload({ waitUntil: "networkidle" });

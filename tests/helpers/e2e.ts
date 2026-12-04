@@ -102,7 +102,7 @@ export interface RecordedRequest {
 export interface MockOpenRouter {
   baseUrl: string;
   requests: RecordedRequest[];
-  setMode: (mode: "ok" | "fail" | "empty") => void;
+  setMode: (mode: "ok" | "fail" | "empty" | "reasoning-once") => void;
   stop: () => Promise<void>;
 }
 
@@ -110,7 +110,8 @@ export const MOCK_REPLY = "Hello from mock OpenRouter.";
 
 export async function startMockOpenRouter(): Promise<MockOpenRouter> {
   const port = await getFreePort();
-  let mode: "ok" | "fail" | "empty" = "ok";
+  let mode: "ok" | "fail" | "empty" | "reasoning-once" = "ok";
+  let reasoningOnceUsed = false;
   const requests: RecordedRequest[] = [];
 
   const server: Server = createServer((req, res) => {
@@ -139,6 +140,19 @@ export async function startMockOpenRouter(): Promise<MockOpenRouter> {
       if (mode === "empty") {
         res.writeHead(200, { "Content-Type": "text/event-stream" });
         res.end("data: [DONE]\n\n");
+        return;
+      }
+
+      // Free routers sometimes pick a reasoning model that spends the whole
+      // response budget thinking and emits no visible content. Reproduce that
+      // once, then return a normal answer on the retry.
+      if (mode === "reasoning-once" && !reasoningOnceUsed) {
+        reasoningOnceUsed = true;
+        res.writeHead(200, { "Content-Type": "text/event-stream" });
+        res.end(
+          `data: ${JSON.stringify({ choices: [{ delta: { content: "", reasoning: "thinking..." } }] })}\n\n` +
+            "data: [DONE]\n\n",
+        );
         return;
       }
 
@@ -171,6 +185,7 @@ export async function startMockOpenRouter(): Promise<MockOpenRouter> {
     requests,
     setMode: (next) => {
       mode = next;
+      if (next === "reasoning-once") reasoningOnceUsed = false;
     },
     stop: async () => {
       server.close();

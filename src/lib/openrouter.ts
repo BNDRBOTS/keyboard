@@ -53,7 +53,6 @@ export function buildOpenRouterHeaders(config: OpenRouterConfig): Record<string,
  */
 export async function* parseOpenRouterStream(
   body: ReadableStream<Uint8Array>,
-  rawSink?: string[],
 ): AsyncGenerator<string> {
   const reader = body.getReader();
   const decoder = new TextDecoder();
@@ -75,7 +74,6 @@ export async function* parseOpenRouterStream(
 
         const data = line.slice(5).trim();
         if (data === "[DONE]") return;
-        if (rawSink && rawSink.length < 30) rawSink.push(data);
 
         let json: unknown;
         try {
@@ -165,13 +163,12 @@ export async function* streamOpenRouterChat(
     throw new Error(`OpenRouter responded ${res.status}${detail ? `: ${detail}` : ""}`);
   }
 
-  const raw: string[] = [];
   let yielded = false;
-  for await (const chunk of parseOpenRouterStream(res.body, raw)) {
+  for await (const chunk of parseOpenRouterStream(res.body)) {
     yielded = true;
     yield chunk;
   }
   if (!yielded) {
-    throw new Error(`OpenRouter returned no text. Raw events: ${raw.join(" | ").slice(0, 1200)}`);
+    throw new Error("OpenRouter returned no visible text");
   }
 }
