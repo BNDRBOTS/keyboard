@@ -1,0 +1,110 @@
+{
+  "desktop": [
+    {
+      "device": "desktop",
+      "prompt": "hello",
+      "ms": 9565,
+      "apiStatus": 200,
+      "apiBody": "Hey there. KEYS-9000 here, glowing keys and all, ready to clack. What are we doing today?\n\n[[DEBUG source=cloud]]",
+      "uiAnswer": "Hey there. KEYS-9000 here, glowing keys and all, ready to clack. What are we doing today?\n\n[[DEBUG source=cloud]]",
+      "exactLocal": false,
+      "containsLocal": false,
+      "assistantMessages": 1,
+      "requestFailures": [],
+      "pageErrors": []
+    },
+    {
+      "device": "desktop",
+      "prompt": "what is the weather in Phoenix right now?",
+      "ms": 15290,
+      "apiStatus": 200,
+      "apiBody": "Right now in Phoenix (Sky Harbor, 6:51 PM MST):\n\n- **Temperature:** 64 °F (feels like 64 °F)  \n- **Sky:** Partly cloudy / a few clouds  \n- **Wind:** Light breeze, 5 mph from the east (80°)  \n- **Humidity:** 56 % (dew point 48 °F)  \n- **Visibility:** 10 mi  \n- **Pressure:** 29.99 inHg  \n- **Precipitation:** None at the moment  \n\n⚠️ A **Flood Warning** is active for the Salt River area downstream of Tempe Town Lake until 11 AM tomorrow.\n\n[[DEBUG source=cloud]]",
+      "uiAnswer": "Right now in Phoenix (Sky Harbor, 6:51 PM MST):\n\n- **Temperature:** 64 °F (feels like 64 °F)  \n- **Sky:** Partly cloudy / a few clouds  \n- **Wind:** Light breeze, 5 mph from the east (80°)  \n- **Humidity:** 56 % (dew point 48 °F)  \n- **Visibility:** 10 mi  \n- **Pressure:** 29.99 inHg  \n- **Precipitation:** None at the moment  \n\n⚠️ A **Flood Warning** is active for the Salt River area downstream of Tempe Town Lake until 11 AM tomorrow.\n\n[[DEBUG source=cloud]]",
+      "exactLocal": false,
+      "containsLocal": false,
+      "assistantMessages": 1,
+      "requestFailures": [],
+      "pageErrors": []
+    },
+    {
+      "device": "desktop",
+      "prompt": "tell me something raw and funny",
+      "ms": 9173,
+      "apiStatus": 200,
+      "apiBody": "Why did the keyboard break up with the mouse?  \nIt found someone more its type.\n\n[[DEBUG source=cloud]]",
+      "uiAnswer": "Why did the keyboard break up with the mouse?  \nIt found someone more its type.\n\n[[DEBUG source=cloud]]",
+      "exactLocal": false,
+      "containsLocal": false,
+      "assistantMessages": 1,
+      "requestFailures": [],
+      "pageErrors": []
+    },
+    {
+      "device": "desktop",
+      "prompt": "what time is it",
+      "ms": 13001,
+      "apiStatus": 200,
+      "apiBody": "It’s **4:54:10 AM** on Friday, December 4, 2026 in Coordinated Universal Time (UTC), right there according to time.is [link](https://time.is/clock/UTC). If you’re in a different time zone, just add or subtract its offset from UTC.\n\n[[DEBUG source=cloud]]",
+      "uiAnswer": "It’s **4:54:10 AM** on Friday, December 4, 2026 in Coordinated Universal Time (UTC), right there according to time.is [link](https://time.is/clock/UTC). If you’re in a different time zone, just add or subtract its offset from UTC.\n\n[[DEBUG source=cloud]]",
+      "exactLocal": false,
+      "containsLocal": false,
+      "assistantMessages": 1,
+      "requestFailures": [],
+      "pageErrors": []
+    }
+  ],
+  "mobile": [
+    {
+      "device": "mobile",
+      "prompt": "hello",
+      "ms": 4968,
+      "apiStatus": 200,
+      "apiBody": "Hey! KEYS-9000 here, glowing and ready. What are we doing today?\n\n[[DEBUG source=cloud]]",
+      "uiAnswer": "Hey! KEYS-9000 here, glowing and ready. What are we doing today?\n\n[[DEBUG source=cloud]]",
+      "exactLocal": false,
+      "containsLocal": false,
+      "assistantMessages": 1,
+      "requestFailures": [],
+      "pageErrors": []
+    },
+    {
+      "device": "mobile",
+      "prompt": "what is the weather in Phoenix right now?",
+      "ms": 13883,
+      "apiStatus": 200,
+      "apiBody": "Right now in Phoenix it’s about **64 °F**, partly cloudy, feeling like 64 °F with a light east‑breeze around **5 mph\n\n[[DEBUG source=cloud]]",
+      "uiAnswer": "Right now in Phoenix it’s about **64 °F**, partly cloudy, feeling like 64 °F with a light east‑breeze around **5 mph\n\n[[DEBUG source=cloud]]",
+      "exactLocal": false,
+      "containsLocal": false,
+      "assistantMessages": 1,
+      "requestFailures": [],
+      "pageErrors": []
+    },
+    {
+      "device": "mobile",
+      "prompt": "tell me something raw and funny",
+      "ms": 9448,
+      "apiStatus": 200,
+      "apiBody": "Sure thing, raw and straight‑up. I stumbled on this gem\n\n[[DEBUG source=cloud]]",
+      "uiAnswer": "Sure thing, raw and straight‑up. I stumbled on this gem\n\n[[DEBUG source=cloud]]",
+      "exactLocal": false,
+      "containsLocal": false,
+      "assistantMessages": 1,
+      "requestFailures": [],
+      "pageErrors": []
+    },
+    {
+      "device": "mobile",
+      "prompt": "what time is it",
+      "ms": 20780,
+      "apiStatus": 200,
+      "apiBody": "It's **04:54 AM UTC on Friday, December 4, 2026** right now [source](https://time.is/clock/UTC).\n\nYour local time depends on your time zone — check the clock on your device or search \"current time in [your city]\" for the exact local time.\n\n[[DEBUG source=cloud]]",
+      "uiAnswer": "It's **04:54 AM UTC on Friday, December 4, 2026** right now [source](https://time.is/clock/UTC).\n\nYour local time depends on your time zone — check the clock on your device or search \"current time in [your city]\" for the exact local time.\n\n[[DEBUG source=cloud]]",
+      "exactLocal": false,
+      "containsLocal": false,
+      "assistantMessages": 1,
+      "requestFailures": [],
+      "pageErrors": []
+    }
+  ]
+}
