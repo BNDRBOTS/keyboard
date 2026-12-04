@@ -453,6 +453,19 @@ test("mobile settings are bounded, usable and enforce their choices", async () =
     await page.getByRole("button", { name: "Ver otra vez" }).click();
     assert.equal(await page.getByRole("dialog", { name: "VISITA RÁPIDA" }).isVisible(), true);
     assert.equal(await noHorizontalOverflow(), true);
+
+    // Narrow-phone pass: every primary surface stays inside a 320px viewport.
+    await page.getByRole("button", { name: "Saltar" }).click();
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.getByRole("button", { name: "AJUSTES" }).click();
+    const narrowDialog = page.getByRole("dialog");
+    await narrowDialog.waitFor();
+    const narrowBox = await narrowDialog.boundingBox();
+    assert.ok(narrowBox);
+    assert.ok(narrowBox.x >= 0 && narrowBox.y >= 0);
+    assert.ok(narrowBox.x + narrowBox.width <= 320);
+    assert.ok(narrowBox.y + narrowBox.height <= 700);
+    assert.equal(await noHorizontalOverflow(), true);
   } finally {
     await browser.close();
   }
