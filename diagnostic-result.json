@@ -1,0 +1,110 @@
+{
+  "desktop": [
+    {
+      "device": "desktop",
+      "prompt": "hello",
+      "ms": 12508,
+      "apiStatus": 200,
+      "apiBody": "Hey. What's on your mind?\n\n[[DEBUG source=cloud]]",
+      "uiAnswer": "Hey. What's on your mind?\n\n[[DEBUG source=cloud]]",
+      "exactLocal": false,
+      "containsLocal": false,
+      "assistantMessages": 1,
+      "requestFailures": [],
+      "pageErrors": []
+    },
+    {
+      "device": "desktop",
+      "prompt": "what is the weather in Phoenix right now?",
+      "ms": 11554,
+      "apiStatus": 200,
+      "apiBody": "**Phoenix, AZ – right now (≈ 6:50‑7 PM local)**  \n- **Sky:** Partly/mostly cloudy (few clouds)  \n- **Temperature:** 64 °F (feels like 64 °F)  \n- **High/Low today:** High near 67 °F, low dropping to about 52 °F  \n- **Humidity:** 56 %  \n- **Wind:** Light breeze from the east at ~5 mph (stronger gusts up to 10 mph later)  \n- **Pressure:** 29.99 inHg, visibility ~10 mi  \n\n*Source:* Local ASOS observation for PHX (airport) shows “few clouds… 64 °F… 56 % RH… wind 5 mph E” reported just minutes ago [2], while the National Weather Service lists the area as “Mostly Cloudy – 59 °F” with similar humidity and wind [1].  \n\n> **Heads‑up:** A Flood Warning is in force for the Phoenix area until about 11 AM tomorrow due to dam releases [1][2].  \n\nSo pack an umbrella if you’re heading\n\n[[DEBUG source=cloud]]",
+      "uiAnswer": "**Phoenix, AZ – right now (≈ 6:50‑7 PM local)**  \n- **Sky:** Partly/mostly cloudy (few clouds)  \n- **Temperature:** 64 °F (feels like 64 °F)  \n- **High/Low today:** High near 67 °F, low dropping to about 52 °F  \n- **Humidity:** 56 %  \n- **Wind:** Light breeze from the east at ~5 mph (stronger gusts up to 10 mph later)  \n- **Pressure:** 29.99 inHg, visibility ~10 mi  \n\n*Source:* Local ASOS observation for PHX (airport) shows “few clouds… 64 °F… 56 % RH… wind 5 mph E” reported just minutes ago [2], while the National Weather Service lists the area as “Mostly Cloudy – 59 °F” with similar humidity and wind [1].  \n\n> **Heads‑up:** A Flood Warning is in force for the Phoenix area until about 11 AM tomorrow due to dam releases [1][2].  \n\nSo pack an umbrella if you’re heading\n\n[[DEBUG source=cloud]]",
+      "exactLocal": false,
+      "containsLocal": false,
+      "assistantMessages": 1,
+      "requestFailures": [],
+      "pageErrors": []
+    },
+    {
+      "device": "desktop",
+      "prompt": "tell me something raw and funny",
+      "ms": 21481,
+      "apiStatus": 200,
+      "apiBody": "Alright, buckle up:\n\n- I asked my keyboard what it wanted for dinner. It said, \"a keypress.\" I said, \"that's not a meal.\" It said, \"exactly.\"\n- My computer told me to go touch grass. So I unplugged it. Now it's over here touching the wall.\n- This keyboard is so old the \"C\" key has a limp and a backstory.\n\nWant me to dig up some real ones from the web instead?\n\n[[DEBUG source=cloud]]",
+      "uiAnswer": "Alright, buckle up:\n\n- I asked my keyboard what it wanted for dinner. It said, \"a keypress.\" I said, \"that's not a meal.\" It said, \"exactly.\"\n- My computer told me to go touch grass. So I unplugged it. Now it's over here touching the wall.\n- This keyboard is so old the \"C\" key has a limp and a backstory.\n\nWant me to dig up some real ones from the web instead?\n\n[[DEBUG source=cloud]]",
+      "exactLocal": false,
+      "containsLocal": false,
+      "assistantMessages": 1,
+      "requestFailures": [],
+      "pageErrors": []
+    },
+    {
+      "device": "desktop",
+      "prompt": "what time is it",
+      "ms": 13038,
+      "apiStatus": 200,
+      "apiBody": "It's **04:54 AM UTC on Friday, December 4, 2026** [time.is](https://time.is/clock/UTC).\n\nI don't know your time zone—check your device for local time.\n\n[[DEBUG source=cloud]]",
+      "uiAnswer": "It's **04:54 AM UTC on Friday, December 4, 2026** [time.is](https://time.is/clock/UTC).\n\nI don't know your time zone—check your device for local time.\n\n[[DEBUG source=cloud]]",
+      "exactLocal": false,
+      "containsLocal": false,
+      "assistantMessages": 1,
+      "requestFailures": [],
+      "pageErrors": []
+    }
+  ],
+  "mobile": [
+    {
+      "device": "mobile",
+      "prompt": "hello",
+      "ms": 4013,
+      "apiStatus": 200,
+      "apiBody": "Hey. KEYS-9000 here, all clacks and opinions. What are we doing today?\n\n[[DEBUG source=cloud]]",
+      "uiAnswer": "Hey. KEYS-9000 here, all clacks and opinions. What are we doing today?\n\n[[DEBUG source=cloud]]",
+      "exactLocal": false,
+      "containsLocal": false,
+      "assistantMessages": 1,
+      "requestFailures": [],
+      "pageErrors": []
+    },
+    {
+      "device": "mobile",
+      "prompt": "what is the weather in Phoenix right now?",
+      "ms": 9300,
+      "apiStatus": 200,
+      "apiBody": "**Phoenix right now:**  \n- **Sky:** Few/scattered clouds – “fair” to partly cloudy.  \n- **Temperature:** About **64 °F** (≈ 18 °C); feels just as warm at **64 °F**.  \n- **Humidity:** ~**56 %** relative humidity; dew point around 48 °F.  \n- **Wind:** Light breeze from the east, **~5 mph**.  \n- **Precipitation:** None reported—no rain, snow or thunderstorms expected today.  \n\n*(Source: Phoenix/Sky Harbor ASOS observation taken 6:51 PM MST, few clouds, 64 °F, humid 56%, wind 5 mph.)*\n\n[[DEBUG source=cloud]]",
+      "uiAnswer": "**Phoenix right now:**  \n- **Sky:** Few/scattered clouds – “fair” to partly cloudy.  \n- **Temperature:** About **64 °F** (≈ 18 °C); feels just as warm at **64 °F**.  \n- **Humidity:** ~**56 %** relative humidity; dew point around 48 °F.  \n- **Wind:** Light breeze from the east, **~5 mph**.  \n- **Precipitation:** None reported—no rain, snow or thunderstorms expected today.  \n\n*(Source: Phoenix/Sky Harbor ASOS observation taken 6:51 PM MST, few clouds, 64 °F, humid 56%, wind 5 mph.)*\n\n[[DEBUG source=cloud]]",
+      "exactLocal": false,
+      "containsLocal": false,
+      "assistantMessages": 1,
+      "requestFailures": [],
+      "pageErrors": []
+    },
+    {
+      "device": "mobile",
+      "prompt": "tell me something raw and funny",
+      "ms": 12779,
+      "apiStatus": 200,
+      "apiBody": "Why did the keyboard go to therapy? It had too many unresolved issues. 😂\n\n[[DEBUG source=cloud]]",
+      "uiAnswer": "Why did the keyboard go to therapy? It had too many unresolved issues. 😂\n\n[[DEBUG source=cloud]]",
+      "exactLocal": false,
+      "containsLocal": false,
+      "assistantMessages": 1,
+      "requestFailures": [],
+      "pageErrors": []
+    },
+    {
+      "device": "mobile",
+      "prompt": "what time is it",
+      "ms": 9018,
+      "apiStatus": 200,
+      "apiBody": "I don’t have access to a clock or your location, so I can’t tell you the exact time where you are. Check the clock on your phone, computer, or watch.\n\n[[DEBUG source=cloud]]",
+      "uiAnswer": "I don’t have access to a clock or your location, so I can’t tell you the exact time where you are. Check the clock on your phone, computer, or watch.\n\n[[DEBUG source=cloud]]",
+      "exactLocal": false,
+      "containsLocal": false,
+      "assistantMessages": 1,
+      "requestFailures": [],
+      "pageErrors": []
+    }
+  ]
+}
