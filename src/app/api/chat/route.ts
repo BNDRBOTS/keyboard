@@ -1,4 +1,6 @@
 import { localReply } from "@/lib/localAi";
+import { isLanguage, type Language } from "@/lib/i18n";
+import { buildSystemPrompt } from "@/lib/prompts";
 import {
   getOpenRouterConfig,
   streamOpenRouterChat,
@@ -13,11 +15,6 @@ const MAX_MESSAGE = 2_000;
 const MAX_BODY_BYTES = 128_000;
 const MAX_HISTORY = 16;
 const MAX_HISTORY_CONTENT = 4_000;
-
-const SYSTEM_PROMPT =
-  "You are KEYS-9000, a witty, helpful AI assistant living inside a retro CRT terminal that sits on top of a 3D keyboard. " +
-  "Reply in plain text only (no markdown, no code fences, no emojis). Keep answers concise (under 120 words) with a light, nostalgic 1980s computer flavour. " +
-  "Be genuinely useful first, charming second.";
 
 function clientKey(req: Request): string {
   const forwarded = req.headers.get("x-forwarded-for");
@@ -64,7 +61,7 @@ export async function POST(req: Request) {
     return Response.json({ error: "Request body too large" }, { status: 413 });
   }
 
-  let body: { message?: unknown; history?: unknown };
+  let body: { message?: unknown; history?: unknown; language?: unknown; web?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -75,13 +72,15 @@ export async function POST(req: Request) {
   if (!message || message.length > MAX_MESSAGE) {
     return Response.json({ error: "Message must be 1-2000 characters" }, { status: 400 });
   }
+  const language: Language = isLanguage(body.language) ? body.language : "en";
+  const liveWeb = body.web !== false;
 
   const limit = rateLimit(`chat:${clientKey(req)}`);
   if (!limit.allowed) return tooManyRequests(limit.retryAfterSeconds);
 
   const history = sanitizeHistory(body.history);
   const messagesForModel: ChatMsg[] = [
-    { role: "system", content: SYSTEM_PROMPT },
+    { role: "system", content: buildSystemPrompt(language) },
     ...history,
     { role: "user", content: message },
   ];
@@ -103,19 +102,29 @@ export async function POST(req: Request) {
       let usedLocal = !config;
       if (config) {
         try {
-          for await (const chunk of streamOpenRouterChat(config, messagesForModel, abort.signal)) {
+          for await (const chunk of streamOpenRouterChat(
+            config,
+            messagesForModel,
+            abort.signal,
+            fetch,
+            liveWeb,
+          )) {
             emit(chunk);
           }
+          // A successful HTTP response can still contain no text (for example
+          // when a provider returns an empty stream). Never leave the user
+          // staring at a blank answer.
+          if (!full.trim()) usedLocal = true;
         } catch (err) {
           console.error("OpenRouter request failed", err);
           // Only fall back when no cloud tokens were streamed, otherwise the
           // user would see a duplicated/garbled answer.
-          if (!full) usedLocal = true;
+          if (!full.trim()) usedLocal = true;
         }
       }
 
       if (usedLocal) {
-        const reply = localReply(message);
+        const reply = localReply(message, language);
         for (const ch of reply) {
           if (closed) break;
           emit(ch);

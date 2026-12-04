@@ -3,35 +3,38 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Terminal, { type ChatLine } from "./Terminal";
+import SettingsModal from "./SettingsModal";
+import QuickTour from "./QuickTour";
 import type { KeyDef } from "@/lib/keyboardLayout";
+import { getCopy, type Language } from "@/lib/i18n";
+import { localReply } from "@/lib/localAi";
+import {
+  getSettingsServerSnapshot,
+  getSettingsSnapshot,
+  subscribeSettings,
+  updateSettings,
+  type Settings,
+} from "@/lib/settings";
 import {
   clearHistory,
   getHistoryServerSnapshot,
   getHistorySnapshot,
   replaceHistory,
+  setHistoryMemoryMode,
   subscribeHistory,
 } from "@/lib/chatHistory";
 
 const KeyboardScene = dynamic(() => import("./KeyboardScene"), { ssr: false });
 
-const BOOT: ChatLine[] = [
-  { id: "boot-1", role: "system", content: "RETROTERM BIOS v2.6 .... OK" },
-  { id: "boot-2", role: "system", content: "KEYS-9000 ONLINE. Type a message, or click the 3D keys. /help for commands." },
-];
-
-const HELP: ChatLine = {
-  id: "help",
-  role: "system",
-  content: "COMMANDS: /help  show this list | /clear  wipe screen and saved history",
-};
+const TOUR_STORAGE_KEY = "retroterm-tour-v1";
 
 let counter = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${counter++}`;
+const uid = (prefix: string) => `${prefix}-${Date.now()}-${counter++}`;
 
 function hasWebGL(): boolean {
   try {
-    const c = document.createElement("canvas");
-    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+    const canvas = document.createElement("canvas");
+    return !!(canvas.getContext("webgl2") || canvas.getContext("webgl"));
   } catch {
     return false;
   }
@@ -57,13 +60,29 @@ export default function KeyboardTerminal() {
     getHistorySnapshot,
     getHistoryServerSnapshot,
   );
-  const lines = useMemo(() => [...BOOT, ...history], [history]);
+  const settings = useSyncExternalStore(
+    subscribeSettings,
+    getSettingsSnapshot,
+    getSettingsServerSnapshot,
+  );
+  const copy = getCopy(settings.language);
+  const lines = useMemo(
+    () => [
+      { id: "boot-1", role: "system" as const, content: copy.bootBios },
+      { id: "boot-2", role: "system" as const, content: copy.bootReady },
+      ...history,
+    ],
+    [copy.bootBios, copy.bootReady, history],
+  );
 
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<"cloud" | "local" | "unknown">("unknown");
   const [caps, setCaps] = useState(false);
   const [shift, setShift] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
+  const [tourStep, setTourStep] = useState(0);
   const webgl = useSyncExternalStore(
     subscribeNoop,
     getWebglSnapshot,
@@ -79,36 +98,69 @@ export default function KeyboardTerminal() {
     inputValRef.current = input;
   }, [input]);
 
+  // Keep the document language and browser storage behavior aligned with the
+  // visible settings, including changes made in another tab.
+  useEffect(() => {
+    document.documentElement.lang = settings.language;
+  }, [settings.language]);
+
+  useEffect(() => {
+    setHistoryMemoryMode(settings.memory);
+  }, [settings.memory]);
+
+  // First visit gets the short tour. It is a preference flag, not chat data.
+  useEffect(() => {
+    let firstVisit = true;
+    try {
+      firstVisit = !window.localStorage.getItem(TOUR_STORAGE_KEY);
+    } catch {
+      firstVisit = true;
+    }
+    if (!firstVisit) return;
+    const timer = window.setTimeout(() => setTourOpen(true), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   // Boot: ask the server which AI mode is configured. No conversation data is
   // sent or stored; history lives only in this browser's localStorage.
   useEffect(() => {
     const ctrl = new AbortController();
     fetch("/api/chat", { signal: ctrl.signal })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((response) =>
+        response.ok ? response.json() : Promise.reject(new Error(String(response.status))),
+      )
       .then((data: { mode?: "cloud" | "local" }) => {
         if (data.mode === "cloud" || data.mode === "local") setMode(data.mode);
       })
-      .catch((err) => {
-        if (err?.name !== "AbortError") setMode("unknown");
+      .catch((error) => {
+        // The local persona can still answer, including from the offline PWA.
+        if (error?.name !== "AbortError") setMode("local");
       });
     return () => ctrl.abort();
   }, []);
 
-  // Physical keyboard -> light up 3D keys
+  // Physical keyboard -> light up 3D keys.
   useEffect(() => {
     const pressed = pressedRef.current;
-    const down = (e: KeyboardEvent) => {
-      pressed.add(e.code);
-      if (e.code === "CapsLock") setCaps(e.getModifierState("CapsLock"));
-      if (e.key === "Shift") setShift(true);
+    const down = (event: KeyboardEvent) => {
+      pressed.add(event.code);
+      if (event.code === "CapsLock") setCaps(event.getModifierState("CapsLock"));
+      if (event.key === "Shift") setShift(true);
       const el = document.activeElement;
-      if (!(el instanceof HTMLInputElement) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (
+        !(el instanceof HTMLInputElement) &&
+        !(el instanceof HTMLTextAreaElement) &&
+        !(el instanceof HTMLSelectElement) &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey
+      ) {
         inputRef.current?.focus();
       }
     };
-    const up = (e: KeyboardEvent) => {
-      pressed.delete(e.code);
-      if (e.key === "Shift") setShift(false);
+    const up = (event: KeyboardEvent) => {
+      pressed.delete(event.code);
+      if (event.key === "Shift") setShift(false);
     };
     const clear = () => {
       pressed.clear();
@@ -124,6 +176,33 @@ export default function KeyboardTerminal() {
     };
   }, []);
 
+  const changeSettings = useCallback((patch: Partial<Settings>) => {
+    if (patch.memory) setHistoryMemoryMode(patch.memory);
+    updateSettings(patch);
+  }, []);
+
+  const closeTour = useCallback(() => {
+    setTourOpen(false);
+    try {
+      window.localStorage.setItem(TOUR_STORAGE_KEY, "done");
+    } catch {
+      // The tour can still be dismissed when storage is unavailable.
+    }
+    inputRef.current?.focus();
+  }, []);
+
+  const replayTour = useCallback(() => {
+    setSettingsOpen(false);
+    setTourStep(0);
+    setTourOpen(true);
+  }, []);
+
+  const clearFromSettings = useCallback(() => {
+    clearHistory();
+    setSettingsOpen(false);
+    inputRef.current?.focus();
+  }, []);
+
   const send = useCallback(async () => {
     const text = inputValRef.current.trim();
     if (!text || busyRef.current) return;
@@ -134,7 +213,7 @@ export default function KeyboardTerminal() {
         [
           ...getHistorySnapshot(),
           { id: uid("u"), role: "user", content: text },
-          { ...HELP, id: uid("h") },
+          { id: uid("h"), role: "system", content: copy.help },
         ],
         false,
       );
@@ -145,11 +224,16 @@ export default function KeyboardTerminal() {
       return;
     }
 
-    // Context comes from this browser only. The server is stateless.
-    const prior = getHistorySnapshot()
-      .filter((l) => l.role === "user" || l.role === "assistant")
-      .slice(-16)
-      .map((l) => ({ role: l.role as "user" | "assistant", content: l.content }));
+    // Context comes from this browser only, and only when the user allows it.
+    const prior = settings.context
+      ? getHistorySnapshot()
+          .filter((line) => line.role === "user" || line.role === "assistant")
+          .slice(-16)
+          .map((line) => ({
+            role: line.role as "user" | "assistant",
+            content: line.content,
+          }))
+      : [];
 
     replaceHistory([
       ...getHistorySnapshot(),
@@ -159,73 +243,73 @@ export default function KeyboardTerminal() {
     const botId = uid("a");
     busyRef.current = true;
     setBusy(true);
+
+    const upsertAssistant = (content: string) => {
+      const current = getHistorySnapshot();
+      if (current.some((line) => line.id === botId)) {
+        replaceHistory(
+          current.map((line) => (line.id === botId ? { ...line, content } : line)),
+          false,
+        );
+      } else {
+        replaceHistory(
+          [...current, { id: botId, role: "assistant", content }],
+          false,
+        );
+      }
+    };
+
+    let answer = "";
     try {
-      const res = await fetch("/api/chat", {
+      const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: text, history: prior }),
+        body: JSON.stringify({
+          message: text,
+          history: prior,
+          language: settings.language,
+          web: settings.liveWeb,
+        }),
       });
-      if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
-      const reader = res.body.getReader();
+      if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`);
+
+      const reader = response.body.getReader();
       const decoder = new TextDecoder();
-      let acc = "";
-      let started = false;
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
-        acc += decoder.decode(value, { stream: true });
-        const snapshot = acc;
-        if (!started) {
-          started = true;
-          replaceHistory(
-            [
-              ...getHistorySnapshot(),
-              { id: botId, role: "assistant", content: snapshot },
-            ],
-            false,
-          );
-        } else {
-          replaceHistory(
-            getHistorySnapshot().map((l) =>
-              l.id === botId ? { ...l, content: snapshot } : l,
-            ),
-            false,
-          );
-        }
+        answer += decoder.decode(value, { stream: true });
+        upsertAssistant(answer);
       }
-      if (!started) {
+
+      // Empty streams and literal placeholder replies are still answers: use
+      // the local persona rather than ever showing "(no response)".
+      if (!answer.trim() || /^\(?no response\)?$/i.test(answer.trim())) {
+        answer = localReply(text, settings.language);
+        upsertAssistant(answer);
+      }
+    } catch {
+      if (!answer.trim()) {
+        answer = localReply(text, settings.language);
+        upsertAssistant(answer);
         replaceHistory(
           [
             ...getHistorySnapshot(),
-            { id: botId, role: "assistant", content: "(no response)" },
+            { id: uid("s"), role: "system", content: copy.offlineAnswer },
           ],
           false,
         );
       }
-      // Persist the finished answer once, not on every streamed token.
-      replaceHistory(getHistorySnapshot(), true);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "unknown";
-      replaceHistory(
-        [
-          ...getHistorySnapshot(),
-          {
-            id: uid("e"),
-            role: "system",
-            content: `?? CONNECTION FAULT (${msg}). Press ENTER to retry your message.`,
-          },
-        ],
-        false,
-      );
-      setInput(text);
+      // A partial cloud answer is kept as-is; duplicating it would be worse.
     } finally {
+      replaceHistory(getHistorySnapshot(), true);
       busyRef.current = false;
       setBusy(false);
       inputRef.current?.focus();
     }
-  }, []);
+  }, [copy.help, copy.offlineAnswer, settings.context, settings.language, settings.liveWeb]);
 
-  // Click on a 3D key -> act like a keystroke
+  // Click on a 3D key -> act like a keystroke.
   const onKey = useCallback(
     (key: KeyDef) => {
       switch (key.kind) {
@@ -233,25 +317,25 @@ export default function KeyboardTerminal() {
           void send();
           break;
         case "backspace":
-          setInput((p) => p.slice(0, -1));
+          setInput((previous) => previous.slice(0, -1));
           break;
         case "shift":
-          setShift((s) => !s);
+          setShift((previous) => !previous);
           break;
         case "caps":
-          setCaps((c) => !c);
+          setCaps((previous) => !previous);
           break;
         case "tab":
-          setInput((p) => (p.length < 499 ? p + "  " : p));
+          setInput((previous) => (previous.length < 499 ? `${previous}  ` : previous));
           break;
         case "space":
-          setInput((p) => (p.length < 500 ? p + " " : p));
+          setInput((previous) => (previous.length < 500 ? `${previous} ` : previous));
           break;
         case "char": {
           const letter = /^[a-z]$/.test(key.ch ?? "");
           const upper = letter ? caps !== shift : shift;
-          const out = upper ? key.sh : key.ch;
-          if (out) setInput((p) => (p.length < 500 ? p + out : p));
+          const output = upper ? key.sh : key.ch;
+          if (output) setInput((previous) => (previous.length < 500 ? previous + output : previous));
           setShift(false);
           break;
         }
@@ -264,12 +348,12 @@ export default function KeyboardTerminal() {
   );
 
   return (
-    <main className="relative h-dvh w-screen overflow-hidden bg-[radial-gradient(ellipse_at_50%_80%,#0f2a1a_0%,#050806_65%)]">
+    <main className="relative h-[100dvh] w-screen max-w-full overflow-hidden bg-[radial-gradient(ellipse_at_50%_80%,#0f2a1a_0%,#050806_65%)]">
       {webgl === true && (
         <KeyboardScene pressedRef={pressedRef} onKey={onKey} caps={caps} shift={shift} />
       )}
       {webgl === false && (
-        <p className="absolute inset-x-0 bottom-6 px-6 text-center text-sm text-[#39ff88]/70">
+        <p className="absolute inset-x-0 bottom-6 z-10 px-6 text-center text-sm text-[#39ff88]/70">
           WebGL is unavailable in this browser, so the 3D keyboard is disabled. The terminal still works.
         </p>
       )}
@@ -283,7 +367,26 @@ export default function KeyboardTerminal() {
         caps={caps}
         shift={shift}
         inputRef={inputRef}
+        language={settings.language as Language}
+        onOpenSettings={() => setSettingsOpen(true)}
       />
+      {settingsOpen && (
+        <SettingsModal
+          settings={settings}
+          onChange={changeSettings}
+          onClear={clearFromSettings}
+          onClose={() => setSettingsOpen(false)}
+          onReplayTour={replayTour}
+        />
+      )}
+      {tourOpen && !settingsOpen && (
+        <QuickTour
+          language={settings.language}
+          step={tourStep}
+          onStep={setTourStep}
+          onClose={closeTour}
+        />
+      )}
     </main>
   );
 }

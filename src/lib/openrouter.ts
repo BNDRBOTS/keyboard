@@ -121,18 +121,33 @@ export async function* streamOpenRouterChat(
   messages: ChatMsg[],
   signal: AbortSignal,
   fetchImpl: typeof fetch = fetch,
+  liveWeb = true,
 ): AsyncGenerator<string> {
+  const body: Record<string, unknown> = {
+    model: config.model,
+    stream: true,
+    temperature: 0.8,
+    max_tokens: 650,
+    messages,
+  };
+
+  // OpenRouter runs this server-side tool only when the model decides current
+  // information is needed. Results arrive as grounded url_citation annotations
+  // and the prompt requires real inline source links.
+  if (liveWeb) {
+    body.tools = [
+      {
+        type: "openrouter:web_search",
+        parameters: { max_results: 3, max_uses: 2, max_total_results: 6 },
+      },
+    ];
+  }
+
   const res = await fetchImpl(`${config.baseUrl}/chat/completions`, {
     method: "POST",
     signal,
     headers: buildOpenRouterHeaders(config),
-    body: JSON.stringify({
-      model: config.model,
-      stream: true,
-      temperature: 0.8,
-      max_tokens: 400,
-      messages,
-    }),
+    body: JSON.stringify(body),
   });
 
   if (!res.ok || !res.body) {

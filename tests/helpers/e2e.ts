@@ -102,7 +102,7 @@ export interface RecordedRequest {
 export interface MockOpenRouter {
   baseUrl: string;
   requests: RecordedRequest[];
-  setMode: (mode: "ok" | "fail") => void;
+  setMode: (mode: "ok" | "fail" | "empty") => void;
   stop: () => Promise<void>;
 }
 
@@ -110,7 +110,7 @@ export const MOCK_REPLY = "Hello from mock OpenRouter.";
 
 export async function startMockOpenRouter(): Promise<MockOpenRouter> {
   const port = await getFreePort();
-  let mode: "ok" | "fail" = "ok";
+  let mode: "ok" | "fail" | "empty" = "ok";
   const requests: RecordedRequest[] = [];
 
   const server: Server = createServer((req, res) => {
@@ -133,6 +133,12 @@ export async function startMockOpenRouter(): Promise<MockOpenRouter> {
       if (mode === "fail") {
         res.writeHead(500, { "Content-Type": "text/plain" });
         res.end("upstream down");
+        return;
+      }
+
+      if (mode === "empty") {
+        res.writeHead(200, { "Content-Type": "text/event-stream" });
+        res.end("data: [DONE]\n\n");
         return;
       }
 

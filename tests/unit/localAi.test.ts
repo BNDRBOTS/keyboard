@@ -12,7 +12,7 @@ test("local persona covers help, jokes, time and questions", () => {
   assert.match(localReply("help"), /\/clear/);
   assert.match(localReply("tell me a joke"), /keyboard|UDP|binary|Space/i);
   assert.match(localReply("what time is it"), /GMT/);
-  assert.match(localReply("what is the meaning of life?"), /OPENROUTER_API_KEY/);
+  assert.match(localReply("what is the meaning of life?"), /offline/);
 });
 
 test("local persona never references the old OpenAI variable", () => {
@@ -27,4 +27,9 @@ test("local persona handles empty and long input without throwing", () => {
   const reply = localReply(long);
   assert.ok(reply.length > 0);
   assert.ok(reply.length < 400);
+});
+test("local persona answers in the selected language", () => {
+  assert.match(localReply("hola", "es"), /^SALUDOS/);
+  assert.match(localReply("bonjour", "fr"), /^SALUT/);
+  assert.doesNotMatch(localReply("hola", "es"), /OPENROUTER|API_KEY|localhost/);
 });

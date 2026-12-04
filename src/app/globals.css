@@ -91,3 +91,82 @@ body {
     animation: none;
   }
 }
+
+html,
+body {
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+button,
+select,
+input {
+  font-family: inherit;
+}
+
+button,
+a,
+select {
+  -webkit-tap-highlight-color: rgba(57, 255, 136, 0.18);
+}
+
+button:focus-visible,
+a:focus-visible,
+select:focus-visible,
+input:focus-visible {
+  outline: 2px solid #8affb7;
+  outline-offset: 3px;
+}
+
+.settings-panel,
+.tour-card {
+  background:
+    radial-gradient(ellipse at top, rgba(10, 46, 26, 0.98), rgba(2, 14, 8, 0.99) 72%);
+  box-shadow:
+    0 0 0 3px #0b1510,
+    0 18px 70px rgba(0, 0, 0, 0.75),
+    0 0 42px rgba(57, 255, 136, 0.18),
+    inset 0 0 40px rgba(0, 0, 0, 0.45);
+}
+
+.tour-card {
+  animation: tour-in 220ms ease-out;
+}
+
+.settings-panel {
+  animation: settings-in 180ms ease-out;
+}
+
+.settings-panel * {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(57, 255, 136, 0.4) transparent;
+}
+
+@keyframes tour-in {
+  from { opacity: 0; transform: translateY(12px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes settings-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (max-width: 640px) {
+  .crt {
+    border-radius: 18px / 20px;
+  }
+
+  /* Prevents iOS from zooming the whole terminal when the input gets focus. */
+  .term-input {
+    font-size: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-card,
+  .settings-panel {
+    animation: none;
+  }
+}

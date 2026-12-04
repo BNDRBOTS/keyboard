@@ -57,6 +57,27 @@ test("health endpoint and security headers", async () => {
   assert.equal(res.headers.get("x-powered-by"), null);
 });
 
+test("PWA manifest, icons and offline worker are served", async () => {
+  const manifestRes = await fetch(`${cloud.baseUrl}/manifest.webmanifest`);
+  assert.equal(manifestRes.status, 200);
+  const manifest = (await manifestRes.json()) as {
+    name: string;
+    display: string;
+    start_url: string;
+    icons: Array<{ sizes: string }>;
+  };
+  assert.match(manifest.name, /KEYS-9000/);
+  assert.equal(manifest.display, "standalone");
+  assert.equal(manifest.start_url, "/");
+  assert.ok(manifest.icons.some((icon) => icon.sizes === "192x192"));
+  assert.ok(manifest.icons.some((icon) => icon.sizes === "512x512"));
+
+  const worker = await fetch(`${cloud.baseUrl}/sw.js`);
+  assert.equal(worker.status, 200);
+  assert.match(await worker.text(), /retroterm-shell/);
+  assert.equal((await fetch(`${cloud.baseUrl}/icons/icon-512.png`)).status, 200);
+});
+
 test("home page server-renders the terminal shell", async () => {
   const res = await fetch(`${cloud.baseUrl}/`);
   assert.equal(res.status, 200);
@@ -125,9 +146,46 @@ test("cloud chat streams through OpenRouter with the documented request", async 
   assert.equal(request.headers["x-openrouter-title"], "RETROTERM-E2E");
   assert.equal(request.body.model, "test/model");
   assert.equal(request.body.stream, true);
+  assert.deepEqual(request.body.tools, [
+    {
+      type: "openrouter:web_search",
+      parameters: { max_results: 3, max_uses: 2, max_total_results: 6 },
+    },
+  ]);
   assert.equal(request.body.messages?.length, 2);
   assert.match(request.body.messages?.[0]?.content ?? "", /KEYS-9000/);
+  assert.match(request.body.messages?.[0]?.content ?? "", /real citations inline/);
   assert.deepEqual(request.body.messages?.at(-1), { role: "user", content: "Say hello" });
+});
+
+test("language and live-web choices are routed to the model", async () => {
+  const res = await fetch(`${cloud.baseUrl}/api/chat`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message: "hola", language: "es", web: false }),
+  });
+  assert.equal(res.status, 200);
+  await res.text();
+  const request = mock.requests.at(-1);
+  assert.match(request?.body.messages?.[0]?.content ?? "", /Spanish/);
+  assert.equal("tools" in (request?.body ?? {}), false);
+});
+
+test("an empty cloud stream still produces a real local answer", async () => {
+  mock.setMode("empty");
+  try {
+    const res = await fetch(`${cloud.baseUrl}/api/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: "hello" }),
+    });
+    assert.equal(res.status, 200);
+    const answer = await res.text();
+    assert.match(answer, /^GREETINGS, USER\./);
+    assert.doesNotMatch(answer, /no response/i);
+  } finally {
+    mock.setMode("ok");
+  }
 });
 
 test("client-supplied local history is used as model context", async () => {
@@ -221,6 +279,8 @@ test("real Chromium renders 3D, chats, persists locally, and clears", async () =
 
     await page.goto(cloud.baseUrl, { waitUntil: "networkidle" });
     await page.waitForSelector("canvas", { timeout: 30_000 });
+    const skipTour = page.getByRole("button", { name: "Skip" });
+    if (await skipTour.isVisible()) await skipTour.click();
 
     const terminalText = await page
       .locator('section[aria-label="AI chat terminal"]')
@@ -268,6 +328,17 @@ test("real Chromium renders 3D, chats, persists locally, and clears", async () =
       ],
     );
 
+    // Installed app shell: after the worker takes control, a reload works with
+    // the network completely offline.
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+    });
+    await page.context().setOffline(true);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector('section[aria-label="AI chat terminal"]');
+    assert.match(await page.locator("body").innerText(), /RETROTERM BIOS/);
+    await page.context().setOffline(false);
+
     // /clear wipes both the screen and localStorage.
     await input.fill("/clear");
     await input.press("Enter");
@@ -307,6 +378,81 @@ test("real Chromium renders 3D, chats, persists locally, and clears", async () =
 
     await page.screenshot({ path: "test-results/home.png", fullPage: true });
     assert.deepEqual(pageErrors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("mobile settings are bounded, usable and enforce their choices", async () => {
+  await inflate("node_modules/@sparticuz/chromium/bin/al2023.tar.br");
+  setupLambdaEnvironment("/tmp/al2023/lib");
+  const browser = await playwrightChromium.launch({
+    args: chromium.args,
+    executablePath: await chromium.executablePath(),
+    headless: true,
+  });
+  try {
+    const page = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+    });
+    await page.goto(cloud.baseUrl, { waitUntil: "networkidle" });
+    const skip = page.getByRole("button", { name: "Skip" });
+    if (await skip.isVisible()) await skip.click();
+
+    const noHorizontalOverflow = async () =>
+      page.evaluate(
+        () =>
+          document.documentElement.scrollWidth <= window.innerWidth &&
+          document.body.scrollWidth <= window.innerWidth,
+      );
+    assert.equal(await noHorizontalOverflow(), true);
+
+    await page.getByRole("button", { name: "SETTINGS" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.waitFor();
+    const box = await dialog.boundingBox();
+    assert.ok(box);
+    assert.ok(box.x >= 0 && box.y >= 0);
+    assert.ok(box.x + box.width <= 390 && box.y + box.height <= 844);
+    assert.equal(await noHorizontalOverflow(), true);
+
+    await dialog.getByRole("radio", { name: /Do not save/ }).click();
+    await dialog.getByRole("switch", { name: "Remember the conversation" }).click();
+    await dialog.getByRole("switch", { name: "Live web answers" }).click();
+    await dialog.locator("#language-select").selectOption("es");
+    await page.getByRole("button", { name: "Listo" }).click();
+
+    await page.waitForFunction(() => document.documentElement.lang === "es");
+    assert.equal(await page.locator("html").getAttribute("lang"), "es");
+    const input = page.locator('input[aria-label="Type your message"]');
+    assert.match((await input.getAttribute("placeholder")) ?? "", /escribe/);
+
+    const before = mock.requests.length;
+    await input.fill("hola");
+    await input.press("Enter");
+    await page.waitForFunction(
+      (expected) => document.body.innerText.includes(expected),
+      MOCK_REPLY,
+    );
+    const request = mock.requests.at(-1);
+    assert.ok(mock.requests.length > before);
+    assert.match(request?.body.messages?.[0]?.content ?? "", /Spanish/);
+    assert.equal("tools" in (request?.body ?? {}), false);
+    assert.deepEqual(request?.body.messages?.slice(1), [{ role: "user", content: "hola" }]);
+    assert.equal(
+      await page.evaluate(() => localStorage.getItem("retroterm-history-v1")),
+      null,
+    );
+
+    await page.reload({ waitUntil: "networkidle" });
+    assert.doesNotMatch(await page.locator('[role="log"]').innerText(), /> hola/);
+
+    await page.getByRole("button", { name: "AJUSTES" }).click();
+    await page.getByRole("button", { name: "Ver otra vez" }).click();
+    assert.equal(await page.getByRole("dialog", { name: "VISITA RÁPIDA" }).isVisible(), true);
+    assert.equal(await noHorizontalOverflow(), true);
   } finally {
     await browser.close();
   }

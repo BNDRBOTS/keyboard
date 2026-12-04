@@ -159,6 +159,35 @@ test("streamOpenRouterChat sends the documented request and streams text", async
   assert.equal(body.model, "openai/gpt-4o-mini");
   assert.equal(body.stream, true);
   assert.deepEqual(body.messages, messages);
+  assert.deepEqual(body.tools, [
+    {
+      type: "openrouter:web_search",
+      parameters: { max_results: 3, max_uses: 2, max_total_results: 6 },
+    },
+  ]);
+});
+
+test("live web can be disabled per request", async () => {
+  let captured: Record<string, unknown> = {};
+  const fakeFetch = (async (_url: string | URL | Request, init?: RequestInit) => {
+    captured = JSON.parse(String(init?.body));
+    return new Response(streamFrom(["data: [DONE]\n\n"]), { status: 200 });
+  }) as typeof fetch;
+
+  await collect(
+    streamOpenRouterChat(
+      {
+        apiKey: "sk-or-test",
+        baseUrl: "https://openrouter.ai/api/v1",
+        model: "openai/gpt-4o-mini",
+      },
+      [{ role: "user", content: "hello" }],
+      new AbortController().signal,
+      fakeFetch,
+      false,
+    ),
+  );
+  assert.equal("tools" in captured, false);
 });
 
 test("streamOpenRouterChat throws a useful error on non-200", async () => {

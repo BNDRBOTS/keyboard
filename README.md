@@ -2,7 +2,7 @@
 
 A 3D keyboard built with **React Three Fiber** and **Next.js**, with a retro CRT terminal overlay. Type on your physical keyboard, click the 3D keys, and chat with an AI assistant streamed through **OpenRouter** (or the built-in offline KEYS-9000 persona when no key is configured).
 
-**There is no database and no server-side memory.** Conversation history is stored only in the visitor's browser `localStorage`. The server is stateless: each request contains the message plus a short context window supplied by the browser. This keeps the demo private, simple, and free to host.
+**There is no database and no server-side memory.** The Settings modal lets each visitor choose device storage (`localStorage`), tab-only storage (`sessionStorage`), or no saved chat. The server is stateless: each request contains the message plus an optional short context window supplied by the browser. English, Spanish, and French are built in.
 
 ---
 
@@ -11,16 +11,20 @@ A 3D keyboard built with **React Three Fiber** and **Next.js**, with a retro CRT
 | Area | Implementation |
 |---|---|
 | 3D keyboard | `src/components/KeyboardScene.tsx`, `src/lib/keyboardLayout.ts` — 58 individually modelled keys, lighting, shadows, press animation, caps LED |
-| Terminal overlay | `src/components/Terminal.tsx`, `src/components/KeyboardTerminal.tsx` — CRT styling, streaming output, `/help`, `/clear` |
+| Terminal overlay | `src/components/Terminal.tsx`, `src/components/KeyboardTerminal.tsx` — responsive CRT styling, streaming output, safe inline citations, `/help`, `/clear` |
+| Settings | `src/components/SettingsModal.tsx`, `src/lib/settings.ts` — language, device/tab/off memory, conversation context, live web, clear and tour controls |
+| Quick tour | `src/components/QuickTour.tsx` — first-run, three-step, plain-language tour; replayable from Settings |
 | AI route | `src/app/api/chat/route.ts` — stateless server-only OpenRouter streaming, local fallback, validation, rate limiting |
 | OpenRouter client | `src/lib/openrouter.ts` — documented `/api/v1/chat/completions` request, SSE parser, optional app-attribution headers |
 | Offline persona | `src/lib/localAi.ts` — deterministic KEYS-9000 replies when cloud is unavailable |
-| Browser history | `src/lib/chatHistory.ts` — validated `localStorage` store, cross-tab sync, 100-line cap; no server persistence |
+| Browser history | `src/lib/chatHistory.ts` — validated device/tab/off storage, cross-tab sync, 100-line cap; no server persistence |
+| Live grounding | `src/lib/prompts.ts`, `src/lib/openrouter.ts` — current-information answers through OpenRouter web search with real inline citations |
+| PWA | `src/app/manifest.ts`, `public/sw.js` — installable phone/desktop shell with offline fallback |
 | Health | `src/app/api/health/route.ts` — liveness plus current AI mode; no database required |
 | Deploy | `railway.json`, `.nvmrc` — plain `next start`, healthchecked at `/api/health` |
 | Tests | `tests/unit`, `tests/e2e` — real Next.js server and real headless Chromium with WebGL |
 
-No API keys or environment-specific URLs are hard-coded. Every secret/connection value comes from environment variables (see `.env.example`). `openrouter/free` is only the fallback model: a Railway `OPENROUTER_MODEL` variable always takes precedence.
+No API keys or environment-specific URLs are hard-coded. Every secret/connection value comes from environment variables (see `.env.example`). `openrouter/free` is only the fallback model: a Railway `OPENROUTER_MODEL` variable always takes precedence. The browser can turn live web search off per request; when enabled, OpenRouter retrieves current public pages and the model is instructed to cite real URLs inline.
 
 ---
 
@@ -118,12 +122,12 @@ Open the app URL. The terminal header should show **ONLINE** when `OPENROUTER_AP
 ## Privacy, security and performance
 
 - **No server memory:** the API never writes conversations to disk or a database. The browser sends only the last 16 messages as context, and the server validates that payload.
-- **Local-only history:** `localStorage` is capped at 100 lines, sanitized on read, and cleared with `/clear`. It never leaves the browser except as context for the next reply.
+- **User-controlled memory:** device history uses `localStorage`; tab history uses `sessionStorage`; “Do not save” writes neither. History is capped at 100 lines, sanitized, cleared with `/clear`, and only used as context when “Remember the conversation” is on.
 - **Secrets stay server-side:** `OPENROUTER_API_KEY` is never imported by client components.
 - **Input validation:** messages are 1–2000 chars; oversized bodies get `413`; malformed JSON gets `400`; history entries are role-checked and length-capped.
 - **Rate limiting:** fixed-window per-IP limiter on chat (`429` + `Retry-After`). For multi-instance deployments, replace the in-memory store with Redis.
 - **Security headers:** `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, and HSTS; `X-Powered-By` is disabled.
-- **Resilient AI:** cloud failures before the first token fall back to the local persona; partial streams are never duplicated.
+- **Resilient AI:** cloud failures and empty streams always produce a real local answer; partial streams are never duplicated or replaced by a blank/“no response” line.
 - **Efficient streaming:** SSE is parsed incrementally, history is bounded (16 context rows / 100 stored rows), and responses use `X-Accel-Buffering: no`.
 
 ---
@@ -136,7 +140,9 @@ The suite tests the real mechanisms, not mocks of them:
 - **E2E tests** (`tests/e2e`):
   - starts the actual production Next.js server with no database;
   - verifies health, security headers, SSR, statelessness, validation (`400`/`413`), streaming, OpenRouter URL/headers/body, client-supplied history context, cloud-failure fallback, local-only mode, and `429` rate limiting;
-  - launches real headless Chromium (with WebGL), loads the page, checks the live WebGL context, sends a chat through the UI, reloads to prove `localStorage` persistence, runs `/clear`, exercises the physical-keyboard path, and clicks the 3D keys until a modelled key types into the terminal.
+  - verifies PWA manifest/icons/service worker, language and live-web routing, empty-stream fallback, and API validation;
+  - launches real headless Chromium (with WebGL), loads the page, checks the live WebGL context, sends a chat through the UI, reloads to prove `localStorage` persistence, reloads offline through the installed app shell, runs `/clear`, exercises the physical-keyboard path, and clicks the 3D keys until a modelled key types into the terminal;
+  - exercises a 390px mobile viewport: dialog bounds, horizontal overflow, language, memory, context, live-web toggles, clear/tour controls, and actual request/storage effects.
 
 Run everything:
 

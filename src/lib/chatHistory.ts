@@ -2,6 +2,8 @@
 
 // Browser-only chat history. The server keeps no memory of conversations.
 
+import { getSettingsSnapshot, type MemoryMode } from "./settings";
+
 export type ChatRole = "user" | "assistant" | "system";
 
 export interface ChatLine {
@@ -16,6 +18,7 @@ const MAX_CONTENT = 8_000;
 const EMPTY: ChatLine[] = [];
 
 let cache: ChatLine[] | undefined;
+let memoryMode: MemoryMode | undefined;
 const listeners = new Set<() => void>();
 
 function sanitize(value: unknown): ChatLine[] {
@@ -32,29 +35,87 @@ function sanitize(value: unknown): ChatLine[] {
   return out.slice(-MAX_LINES);
 }
 
-function readStorage(): ChatLine[] {
+function currentMode(): MemoryMode {
+  if (memoryMode === undefined) memoryMode = getSettingsSnapshot().memory;
+  return memoryMode;
+}
+
+function readStorage(mode = currentMode()): ChatLine[] {
+  if (mode === "off") return [];
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const storage = mode === "device" ? window.localStorage : window.sessionStorage;
+    const raw = storage.getItem(STORAGE_KEY);
     return raw ? sanitize(JSON.parse(raw)) : [];
   } catch {
     return [];
   }
 }
 
-function writeStorage(lines: ChatLine[]): void {
+function persisted(lines: ChatLine[]): ChatLine[] {
+  // System/help/error lines are ephemeral; only the conversation is saved.
+  return lines
+    .filter((line) => line.role === "user" || line.role === "assistant")
+    .slice(-MAX_LINES);
+}
+
+function removeStored(): void {
   try {
-    // System/help/error lines are ephemeral; only the conversation is saved.
-    const persisted = lines
-      .filter((line) => line.role === "user" || line.role === "assistant")
-      .slice(-MAX_LINES);
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
+    window.localStorage.removeItem(STORAGE_KEY);
   } catch {
-    // Storage can be unavailable (private mode/quota); the app still works.
+    // Storage can be unavailable; the visible conversation still works.
+  }
+  try {
+    window.sessionStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Storage can be unavailable; the visible conversation still works.
+  }
+}
+
+function writeStorage(lines: ChatLine[]): void {
+  const mode = currentMode();
+  if (mode === "off") {
+    removeStored();
+    return;
+  }
+  try {
+    const storage = mode === "device" ? window.localStorage : window.sessionStorage;
+    storage.setItem(STORAGE_KEY, JSON.stringify(persisted(lines)));
+  } catch {
+    // Private mode/quota must never break the chat itself.
   }
 }
 
 function emit(): void {
   for (const listener of listeners) listener();
+}
+
+/**
+ * Applies a memory choice immediately. Leaving a persistent mode removes the
+ * old copy so a privacy choice cannot leave a hidden duplicate behind.
+ */
+export function setHistoryMemoryMode(mode: MemoryMode): void {
+  const previous = currentMode();
+  const visible = cache ?? readStorage(previous);
+  memoryMode = mode;
+  cache = visible;
+
+  if (previous === "device" && mode !== "device") {
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // ignore unavailable storage
+    }
+  }
+  if (previous === "session" && mode !== "session") {
+    try {
+      window.sessionStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // ignore unavailable storage
+    }
+  }
+  if (mode === "off") removeStored();
+  else writeStorage(visible);
+  emit();
 }
 
 export function getHistorySnapshot(): ChatLine[] {
@@ -88,11 +149,7 @@ export function replaceHistory(next: ChatLine[], persist = true): void {
 
 export function clearHistory(): void {
   cache = [];
-  try {
-    window.localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // ignore
-  }
+  removeStored();
   emit();
 }
 
