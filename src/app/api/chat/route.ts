@@ -99,35 +99,34 @@ export async function POST(req: Request) {
         controller.enqueue(encoder.encode(text));
       };
 
-      let usedLocal = !config;
       let failure = "";
       if (config) {
-        try {
-          for await (const chunk of streamOpenRouterChat(
-            config,
-            messagesForModel,
-            abort.signal,
-            fetch,
-            liveWeb,
-          )) {
-            emit(chunk);
+        // Free routing can select a reasoning model that spends its whole
+        // output budget thinking. Retry an empty answer once; the free router
+        // may select a different model, and the larger budget gives reasoning
+        // models room to produce visible text.
+        for (let attempt = 1; attempt <= 2 && !full.trim(); attempt++) {
+          try {
+            for await (const chunk of streamOpenRouterChat(
+              config,
+              messagesForModel,
+              abort.signal,
+              fetch,
+              liveWeb,
+            )) {
+              emit(chunk);
+            }
+            if (!full.trim()) failure += `attempt ${attempt}: empty text; `;
+          } catch (err) {
+            console.error("OpenRouter request failed", err);
+            failure += `attempt ${attempt}: ${err instanceof Error ? err.message : String(err)}; `;
+            // Never duplicate a partially streamed answer.
+            if (full.trim()) break;
           }
-          // A successful HTTP response can still contain no text (for example
-          // when a provider returns an empty stream). Never leave the user
-          // staring at a blank answer.
-          if (!full.trim()) {
-            usedLocal = true;
-            failure = "empty text after a successful stream";
-          }
-        } catch (err) {
-          console.error("OpenRouter request failed", err);
-          failure = err instanceof Error ? err.message : String(err);
-          // Only fall back when no cloud tokens were streamed, otherwise the
-          // user would see a duplicated/garbled answer.
-          if (!full.trim()) usedLocal = true;
         }
       }
 
+      const usedLocal = !config || !full.trim();
       if (usedLocal) {
         const reply = localReply(message, language);
         for (const ch of reply) {

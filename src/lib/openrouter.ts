@@ -129,7 +129,10 @@ export async function* streamOpenRouterChat(
     model: config.model,
     stream: true,
     temperature: 0.8,
-    max_tokens: 650,
+    // Reasoning models spend this budget before visible text. Leave enough
+    // room for both, and keep private chain-of-thought out of the terminal.
+    max_tokens: 1800,
+    reasoning: { effort: "low", exclude: true },
     messages,
   };
 

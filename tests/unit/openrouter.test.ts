@@ -158,6 +158,8 @@ test("streamOpenRouterChat sends the documented request and streams text", async
   const body = JSON.parse(String(capturedInit?.body));
   assert.equal(body.model, "openai/gpt-4o-mini");
   assert.equal(body.stream, true);
+  assert.equal(body.max_tokens, 1800);
+  assert.deepEqual(body.reasoning, { effort: "low", exclude: true });
   assert.deepEqual(body.messages, messages);
   assert.deepEqual(body.tools, [
     {

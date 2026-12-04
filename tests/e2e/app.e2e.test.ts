@@ -173,6 +173,7 @@ test("language and live-web choices are routed to the model", async () => {
 
 test("an empty cloud stream still produces a real local answer", async () => {
   mock.setMode("empty");
+  const before = mock.requests.length;
   try {
     const res = await fetch(`${cloud.baseUrl}/api/chat`, {
       method: "POST",
@@ -183,6 +184,7 @@ test("an empty cloud stream still produces a real local answer", async () => {
     const answer = await res.text();
     assert.match(answer, /^GREETINGS, USER\./);
     assert.doesNotMatch(answer, /no response/i);
+    assert.equal(mock.requests.length - before, 2, "empty cloud answers are retried once");
   } finally {
     mock.setMode("ok");
   }
