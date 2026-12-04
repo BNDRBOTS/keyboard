@@ -18,7 +18,7 @@ jobs:
           CHROME_PATH: /usr/bin/google-chrome
         run: |
           set +e
-          node --import tsx scripts/diagnose-live.ts > /tmp/diagnostic.json 2>/tmp/diagnostic.err
+          node --import tsx scripts/diagnose-live.mts > /tmp/diagnostic.json 2>/tmp/diagnostic.err
           echo $? > /tmp/diagnostic.exit
       - name: Publish diagnostic receipt
         if: always()
