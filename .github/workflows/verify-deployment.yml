@@ -1,0 +1,34 @@
+name: Verify production deployment
+on:
+  push:
+    branches: [arena/b5752220-keyboard]
+    paths: ['.github/workflows/verify-deployment.yml']
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check production health and chat
+        run: |
+          set -euo pipefail
+          base=https://keyboard-production.up.railway.app
+          echo '--- /api/health ---'
+          curl -fsS --max-time 30 "$base/api/health" | tee health.json
+          echo
+          echo '--- /api/chat GET ---'
+          curl -fsS --max-time 30 "$base/api/chat" | tee chat-mode.json
+          echo
+          echo '--- /api/chat POST ---'
+          code=$(curl -sS --max-time 90 -o chat-response.txt -w '%{http_code}' \
+            -H 'Content-Type: application/json' \
+            --data '{"message":"Reply with exactly DEPLOYMENT_OK and nothing else.","history":[]}' \
+            "$base/api/chat")
+          echo "HTTP_STATUS=$code"
+          echo 'RESPONSE_BEGIN'
+          cat chat-response.txt
+          echo
+          echo 'RESPONSE_END'
+          test "$code" = 200
+          grep -q '"keyPresent":true' health.json
+          grep -q '"model":"openrouter/free"' health.json
+          grep -q '"mode":"cloud"' chat-mode.json
+          grep -q 'DEPLOYMENT_OK' chat-response.txt
