@@ -1,0 +1,48 @@
+name: Verify production deployment
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  checks: write
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - name: Run desktop and mobile diagnostics
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: node --import tsx scripts/diagnose-live.ts > /tmp/diagnostic.json
+      - name: Publish diagnostic receipt
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const data = JSON.parse(fs.readFileSync('/tmp/diagnostic.json', 'utf8'));
+          const rows = [...data.desktop, ...data.mobile].map((s) => ({
+            device: s.device,
+            prompt: s.prompt,
+            ms: s.ms,
+            apiStatus: s.apiStatus,
+            exactLocal: s.exactLocal,
+            containsLocal: s.containsLocal,
+            assistantMessages: s.assistantMessages,
+            requestFailures: s.requestFailures,
+            pageErrors: s.pageErrors,
+            apiBody: s.apiBody.slice(0, 1200),
+            uiAnswer: s.uiAnswer.slice(0, 1200),
+          }));
+          fs.writeFileSync('/tmp/summary.json', JSON.stringify(rows, null, 2));
+          NODE
+          gh api "repos/${{ github.repository }}/check-runs" \
+            -f name="Live desktop-mobile diagnostics" \
+            -f head_sha="${{ github.sha }}" \
+            -f status=completed \
+            -f conclusion=success \
+            -f output[title]="Live desktop and mobile diagnostic" \
+            -f output[summary]="$(cat /tmp/summary.json)"
