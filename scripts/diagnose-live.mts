@@ -7,6 +7,8 @@ const PROMPTS = [
   "what is the weather in Phoenix right now?",
   "tell me something raw and funny",
   "what time is it",
+  "what is the meaning of life?",
+  "explain why the sky is blue",
 ];
 
 interface Sample {
