@@ -171,7 +171,13 @@ test("live web can be disabled per request", async () => {
   let captured: Record<string, unknown> = {};
   const fakeFetch = (async (_url: string | URL | Request, init?: RequestInit) => {
     captured = JSON.parse(String(init?.body));
-    return new Response(streamFrom(["data: [DONE]\n\n"]), { status: 200 });
+    return new Response(
+      streamFrom([
+        'data: {"choices":[{"delta":{"content":"ok"}}]}\n\n',
+        "data: [DONE]\n\n",
+      ]),
+      { status: 200 },
+    );
   }) as typeof fetch;
 
   await collect(

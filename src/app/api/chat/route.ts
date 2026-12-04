@@ -61,7 +61,7 @@ export async function POST(req: Request) {
     return Response.json({ error: "Request body too large" }, { status: 413 });
   }
 
-  let body: { message?: unknown; history?: unknown; language?: unknown; web?: unknown };
+  let body: { message?: unknown; history?: unknown; language?: unknown; web?: unknown; debug?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -100,6 +100,7 @@ export async function POST(req: Request) {
       };
 
       let usedLocal = !config;
+      let failure = "";
       if (config) {
         try {
           for await (const chunk of streamOpenRouterChat(
@@ -114,9 +115,13 @@ export async function POST(req: Request) {
           // A successful HTTP response can still contain no text (for example
           // when a provider returns an empty stream). Never leave the user
           // staring at a blank answer.
-          if (!full.trim()) usedLocal = true;
+          if (!full.trim()) {
+            usedLocal = true;
+            failure = "empty text after a successful stream";
+          }
         } catch (err) {
           console.error("OpenRouter request failed", err);
+          failure = err instanceof Error ? err.message : String(err);
           // Only fall back when no cloud tokens were streamed, otherwise the
           // user would see a duplicated/garbled answer.
           if (!full.trim()) usedLocal = true;
@@ -130,6 +135,11 @@ export async function POST(req: Request) {
           emit(ch);
           await new Promise((r) => setTimeout(r, ch === " " ? 22 : 14));
         }
+        if (body.debug === true) {
+          emit(`\n\n[[DEBUG source=local reason=${failure || "no OpenRouter key"}]]`);
+        }
+      } else if (body.debug === true) {
+        emit("\n\n[[DEBUG source=cloud]]");
       }
 
       if (!closed) {

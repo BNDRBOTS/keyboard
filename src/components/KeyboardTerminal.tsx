@@ -269,6 +269,7 @@ export default function KeyboardTerminal() {
           history: prior,
           language: settings.language,
           web: settings.liveWeb,
+          debug: true,
         }),
       });
       if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`);
