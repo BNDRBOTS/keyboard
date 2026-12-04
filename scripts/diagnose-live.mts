@@ -66,12 +66,15 @@ async function ask(page: Page, device: string, prompt: string): Promise<Sample> 
   await input.fill(prompt);
   await input.press("Enter");
   await page
-    .waitForFunction(() => document.querySelector("header")?.textContent?.includes("RX"), {
-      timeout: 5_000,
-    })
+    .waitForFunction(
+      () => document.querySelector("header")?.textContent?.includes("RX"),
+      undefined,
+      { timeout: 5_000 },
+    )
     .catch(() => undefined);
   await page.waitForFunction(
     () => !document.querySelector("header")?.textContent?.includes("RX"),
+    undefined,
     { timeout: 120_000 },
   );
   await responsePromise;
