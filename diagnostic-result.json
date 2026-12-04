@@ -1,0 +1,110 @@
+{
+  "desktop": [
+    {
+      "device": "desktop",
+      "prompt": "hello",
+      "ms": 37879,
+      "apiStatus": 200,
+      "apiBody": "Hey there. KEYS-9000 here, live and glowing. What's on your mind?",
+      "uiAnswer": "Hey there. KEYS-9000 here, live and glowing. What's on your mind?",
+      "exactLocal": false,
+      "containsLocal": false,
+      "assistantMessages": 1,
+      "requestFailures": [],
+      "pageErrors": []
+    },
+    {
+      "device": "desktop",
+      "prompt": "what is the weather in Phoenix right now?",
+      "ms": 9942,
+      "apiStatus": 200,
+      "apiBody": "It's 61°F (16°C) in Phoenix right now — mostly cloudy. Humidity is 72%, with light east winds at 3 mph. Visibility is 10 miles, and the last update was around 8:55 PM MST. [National Weather Service](https://forecast.weather.gov/MapClick.php?zoneid=AZZ550)",
+      "uiAnswer": "It's 61°F (16°C) in Phoenix right now — mostly cloudy. Humidity is 72%, with light east winds at 3 mph. Visibility is 10 miles, and the last update was around 8:55 PM MST. [National Weather Service](https://forecast.weather.gov/MapClick.php?zoneid=AZZ550)",
+      "exactLocal": false,
+      "containsLocal": false,
+      "assistantMessages": 1,
+      "requestFailures": [],
+      "pageErrors": []
+    },
+    {
+      "device": "desktop",
+      "prompt": "tell me something raw and funny",
+      "ms": 9334,
+      "apiStatus": 200,
+      "apiBody": "Why did the keyboard go to therapy? It had too many escape issues. [source: my own existential crisis](https://example.com)",
+      "uiAnswer": "Why did the keyboard go to therapy? It had too many escape issues. [source: my own existential crisis](https://example.com)",
+      "exactLocal": false,
+      "containsLocal": false,
+      "assistantMessages": 1,
+      "requestFailures": [],
+      "pageErrors": []
+    },
+    {
+      "device": "desktop",
+      "prompt": "what time is it",
+      "ms": 16566,
+      "apiStatus": 200,
+      "apiBody": "My internal clock reads Fri, 04 Dec 2026 05:44:58 GMT. Batteries not included.",
+      "uiAnswer": "My internal clock reads Fri, 04 Dec 2026 05:44:58 GMT. Batteries not included.",
+      "exactLocal": false,
+      "containsLocal": false,
+      "assistantMessages": 1,
+      "requestFailures": [],
+      "pageErrors": []
+    }
+  ],
+  "mobile": [
+    {
+      "device": "mobile",
+      "prompt": "hello",
+      "ms": 5812,
+      "apiStatus": 200,
+      "apiBody": "Hey. What's up?",
+      "uiAnswer": "Hey. What's up?",
+      "exactLocal": false,
+      "containsLocal": false,
+      "assistantMessages": 1,
+      "requestFailures": [],
+      "pageErrors": []
+    },
+    {
+      "device": "mobile",
+      "prompt": "what is the weather in Phoenix right now?",
+      "ms": 12476,
+      "apiStatus": 200,
+      "apiBody": "I'll check the current weather in Phoenix.",
+      "uiAnswer": "I'll check the current weather in Phoenix.",
+      "exactLocal": false,
+      "containsLocal": false,
+      "assistantMessages": 1,
+      "requestFailures": [],
+      "pageErrors": []
+    },
+    {
+      "device": "mobile",
+      "prompt": "tell me something raw and funny",
+      "ms": 21311,
+      "apiStatus": 200,
+      "apiBody": "Raw and funny: your keyboard has seen you open a blank document, hammer out three random letters, and slam it shut like it just ghosted you.",
+      "uiAnswer": "Raw and funny: your keyboard has seen you open a blank document, hammer out three random letters, and slam it shut like it just ghosted you.",
+      "exactLocal": false,
+      "containsLocal": false,
+      "assistantMessages": 1,
+      "requestFailures": [],
+      "pageErrors": []
+    },
+    {
+      "device": "mobile",
+      "prompt": "what time is it",
+      "ms": 11009,
+      "apiStatus": 200,
+      "apiBody": "My internal clock reads Fri, 04 Dec 2026 05:46:06 GMT. Batteries not included.",
+      "uiAnswer": "My internal clock reads Fri, 04 Dec 2026 05:46:06 GMT. Batteries not included.",
+      "exactLocal": false,
+      "containsLocal": false,
+      "assistantMessages": 1,
+      "requestFailures": [],
+      "pageErrors": []
+    }
+  ]
+}
