@@ -16,33 +16,43 @@ jobs:
       - name: Run desktop and mobile diagnostics
         env:
           CHROME_PATH: /usr/bin/google-chrome
-        run: node --import tsx scripts/diagnose-live.ts > /tmp/diagnostic.json
+        run: |
+          set +e
+          node --import tsx scripts/diagnose-live.ts > /tmp/diagnostic.json 2>/tmp/diagnostic.err
+          echo $? > /tmp/diagnostic.exit
       - name: Publish diagnostic receipt
+        if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           node - <<'NODE'
           const fs = require('fs');
-          const data = JSON.parse(fs.readFileSync('/tmp/diagnostic.json', 'utf8'));
-          const rows = [...data.desktop, ...data.mobile].map((s) => ({
-            device: s.device,
-            prompt: s.prompt,
-            ms: s.ms,
-            apiStatus: s.apiStatus,
-            exactLocal: s.exactLocal,
-            containsLocal: s.containsLocal,
-            assistantMessages: s.assistantMessages,
-            requestFailures: s.requestFailures,
-            pageErrors: s.pageErrors,
-            apiBody: s.apiBody.slice(0, 1200),
-            uiAnswer: s.uiAnswer.slice(0, 1200),
-          }));
+          const exit = fs.existsSync('/tmp/diagnostic.exit') ? fs.readFileSync('/tmp/diagnostic.exit', 'utf8').trim() : 'missing';
+          const stderr = fs.existsSync('/tmp/diagnostic.err') ? fs.readFileSync('/tmp/diagnostic.err', 'utf8') : '';
+          let rows = [{ exit, stderr }];
+          if (fs.existsSync('/tmp/diagnostic.json') && fs.readFileSync('/tmp/diagnostic.json', 'utf8').trim()) {
+            const data = JSON.parse(fs.readFileSync('/tmp/diagnostic.json', 'utf8'));
+            rows = [...data.desktop, ...data.mobile].map((s) => ({
+              device: s.device,
+              prompt: s.prompt,
+              ms: s.ms,
+              apiStatus: s.apiStatus,
+              exactLocal: s.exactLocal,
+              containsLocal: s.containsLocal,
+              assistantMessages: s.assistantMessages,
+              requestFailures: s.requestFailures,
+              pageErrors: s.pageErrors,
+              apiBody: s.apiBody.slice(0, 1200),
+              uiAnswer: s.uiAnswer.slice(0, 1200),
+            }));
+          }
           fs.writeFileSync('/tmp/summary.json', JSON.stringify(rows, null, 2));
+          fs.writeFileSync('/tmp/conclusion', exit === '0' ? 'success' : 'failure');
           NODE
           gh api "repos/${{ github.repository }}/check-runs" \
             -f name="Live desktop-mobile diagnostics" \
             -f head_sha="${{ github.sha }}" \
             -f status=completed \
-            -f conclusion=success \
+            -f conclusion="$(cat /tmp/conclusion") \
             -f output[title]="Live desktop and mobile diagnostic" \
             -f output[summary]="$(cat /tmp/summary.json)"
